@@ -13,7 +13,7 @@ room double-booking, and valid session times.
 
 | | |
 |---|---|
-| **Live app** | _add your Streamlit URL here_ |
+| **Live app** | https://cp5401-examseatgit-nciiz9snv3irz8gag4jbd2.streamlit.app/ |
 | **Requirements & quality baseline** | [requirements.md](requirements.md) |
 | **CI workflow** | [.github/workflows/quality-checks.yml](.github/workflows/quality-checks.yml) |
 | **Releases** | V1.0 baseline · V1.1 after the approved change (see GitHub Releases) |
