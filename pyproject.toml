@@ -1,0 +1,20 @@
+[project]
+name = "examseat"
+version = "1.0.0"
+description = "Proctored exam room booking - CP5401 Software Quality Engineering, Assessment 3"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-v"
+
+[tool.coverage.run]
+source = ["examseat"]
+branch = true
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
