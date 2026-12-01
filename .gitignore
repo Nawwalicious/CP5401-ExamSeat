@@ -6,5 +6,5 @@ __pycache__/
 htmlcov/
 .venv/
 venv/
-docs/
+docs/ai-use-log.md
 examseat.db
