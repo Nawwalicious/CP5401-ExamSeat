@@ -38,9 +38,16 @@ def seed_demo_data(db: Database, now: datetime) -> None:
 
     # (subject, room, exam start, exam end, booking opens, booking closes)
     sessions = [
-        # Open now. Two sessions back-to-back in the Exam Hall (allowed by BR4 in V1.0).
+        # Open now. Two sessions in the Exam Hall with exactly the 30-minute buffer (BR4, CR-001).
         ("CP5401", "A1-01", _day(now, 7, 9), _day(now, 7, 12), now - timedelta(days=3), _day(now, 5, 17)),
-        ("CP5307", "A1-01", _day(now, 7, 12), _day(now, 7, 14), now - timedelta(days=3), _day(now, 5, 17)),
+        (
+            "CP5307",
+            "A1-01",
+            _day(now, 7, 12, 30),
+            _day(now, 7, 14, 30),
+            now - timedelta(days=3),
+            _day(now, 5, 17),
+        ),
         # Second CP5401 sitting in the 2-seat Quiet Room: shows BR2 (full) and BR3 (one per subject).
         ("CP5401", "C1-02", _day(now, 8, 9), _day(now, 8, 12), now - timedelta(days=3), _day(now, 6, 17)),
         # Not yet open.

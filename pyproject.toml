@@ -1,6 +1,6 @@
 [project]
 name = "examseat"
-version = "1.0.0"
+version = "1.1.0"
 description = "Proctored exam room booking - CP5401 Software Quality Engineering, Assessment 3"
 requires-python = ">=3.10"
 
