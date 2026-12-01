@@ -8,7 +8,7 @@ A rule either returns normally (the action is allowed) or raises RuleViolation.
 """
 
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from examseat.errors import RuleViolation
 from examseat.models import Booking, ExamSession
@@ -18,6 +18,10 @@ SUBJECT_CODE_PATTERN = re.compile(r"[A-Z]{2}\d{4}")
 NOT_YET_OPEN = "Not yet open"
 OPEN = "Open"
 CLOSED = "Closed"
+
+# BR4 (changed in V1.1 by CR-001): turnaround time needed between two sessions in the
+# same room, for cleaning and invigilator changeover.
+ROOM_BUFFER = timedelta(minutes=30)
 
 
 # ---------------------------------------------------------------------------
@@ -42,14 +46,21 @@ def validate_session(
 
 
 # ---------------------------------------------------------------------------
-# BR4 - Room conflict
+# BR4 - Room conflict (V1.1: with a turnaround buffer, CR-001)
 # ---------------------------------------------------------------------------
-def sessions_overlap(start_a: datetime, end_a: datetime, start_b: datetime, end_b: datetime) -> bool:
-    """True if two time ranges overlap.
+def sessions_too_close(
+    start_a: datetime,
+    end_a: datetime,
+    start_b: datetime,
+    end_b: datetime,
+    buffer: timedelta = ROOM_BUFFER,
+) -> bool:
+    """True if two sessions overlap OR the gap between them is shorter than `buffer`.
 
-    Back-to-back ranges (end_a == start_b) do NOT overlap, so they are allowed in V1.0.
+    A gap of exactly `buffer` is allowed. With buffer = 0 this is a plain overlap check
+    (the V1.0 behaviour, where back-to-back sessions were allowed).
     """
-    return start_a < end_b and start_b < end_a
+    return start_a < end_b + buffer and start_b < end_a + buffer
 
 
 def check_room_available(
@@ -58,14 +69,16 @@ def check_room_available(
     ends_at: datetime,
     existing_sessions: list[ExamSession],
 ) -> None:
-    """BR4: a new session must not overlap any existing session in the same room."""
+    """BR4: a new session must not overlap, or come within ROOM_BUFFER of, any session in the same room."""
+    minutes = int(ROOM_BUFFER.total_seconds() // 60)
     for other in existing_sessions:
         if other.room_id != room_id:
             continue
-        if sessions_overlap(starts_at, ends_at, other.starts_at, other.ends_at):
+        if sessions_too_close(starts_at, ends_at, other.starts_at, other.ends_at):
             raise RuleViolation(
                 "BR4",
-                f"The room is already used by {other.subject_code} on "
+                f"Sessions in the same room need at least {minutes} minutes between them. "
+                f"The room is used by {other.subject_code} on "
                 f"{other.starts_at:%d %b %Y} from {other.starts_at:%H:%M} to {other.ends_at:%H:%M}.",
             )
 

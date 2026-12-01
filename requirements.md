@@ -1,8 +1,9 @@
-# ExamSeat — Requirements and Quality Baseline (V1.0)
+# ExamSeat — Requirements and Quality Baseline (V1.1)
 
 CP5401 Software Quality Engineering · Assessment 3 · Nawwal Ahmed Mohammed
 
-This document is the quality baseline for **Release V1.0**. Every requirement has an ID
+This document was the quality baseline for **Release V1.0** and is updated for **Release V1.1**
+(approved change CR-001, see section 9). Every requirement has an ID
 so it can be traced to the tests that verify it (see `tests/`).
 
 ---
@@ -38,7 +39,7 @@ rejected with a clear reason.
 |---|---|
 | AC1.1 | A valid session is saved and appears on the timetable. |
 | AC1.2 | A session with invalid times or an invalid subject code is rejected (BR5). |
-| AC1.3 | A session that overlaps another session in the same room is rejected (BR4). |
+| AC1.3 | A session that overlaps another session in the same room, or starts/ends less than 30 minutes from it, is rejected (BR4, changed by CR-001). |
 
 ### FR2 — View exam timetable (both roles)
 Sessions are listed in date and time order, showing subject, room, exam time, booking
@@ -71,7 +72,7 @@ A student books one seat in an exam session.
 | **BR1** | Booking window | A booking is allowed only when `booking_opens ≤ now < booking_closes`. The opening moment is **included**; the closing moment is **excluded**. |
 | **BR2** | Capacity | The number of bookings for a session never exceeds the room's capacity. |
 | **BR3** | One booking per subject | A student holds at most one booking per subject code, even if that subject has several sittings. |
-| **BR4** | Room conflict | Two sessions in the same room may not overlap. Back-to-back sessions (one ends exactly when the next starts) are **allowed** in V1.0. |
+| **BR4** | Room conflict (changed in V1.1 by CR-001) | Two sessions in the same room may not overlap, **and there must be a gap of at least 30 minutes between them** (turnaround for cleaning and invigilator changeover). A gap of exactly 30 minutes is **allowed**; 29 minutes is rejected. Back-to-back sessions are now **rejected**. The buffer applies within one room only. *V1.0 wording: no overlap; back-to-back allowed.* |
 | **BR5** | Session validity | Subject code is two letters followed by four digits (e.g. `CP5401`; input is trimmed and upper-cased). Exam end is after exam start. Booking window opens before it closes. Booking window closes **no later than** the exam start. |
 
 ---
@@ -123,3 +124,17 @@ real authentication · editing or deleting sessions.
 | Stage exit criteria | A stage is complete only when CI is green, coverage ≥ 90%, and the affected acceptance criteria pass. |
 | Change control | Changes after V1.0 go through a GitHub Issue (change request) → impact analysis → feature branch → new or updated tests → Pull Request with CI → review → justified merge decision → new release. |
 | Releases | `v1.0` = baseline. `v1.1` = after the approved change. |
+
+---
+
+## 9. Change log
+
+| Change | Release | Summary | Record |
+|---|---|---|---|
+| — | V1.0 | Baseline: FR1–FR3, BR1–BR5, QR1–QR3. | GitHub Release `v1.0` |
+| **CR-001** | V1.1 | BR4 now requires a 30-minute turnaround buffer between sessions in the same room (requested by Campus Facilities). | `docs/change-request-CR-001.md`, GitHub Issue and Pull Request |
+
+**Decision on existing sessions (CR-001).** The new rule is checked whenever a session is
+*created*. Sessions that already exist are not changed automatically, because V1.0 has no
+edit or delete feature and moving a published exam would affect students who have already
+booked. This is recorded as an accepted risk in the CR-001 record.

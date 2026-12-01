@@ -3,7 +3,8 @@
 Covers Assessment 3 **Step 2** (V&V and automated testing) and **Step 4** (traceability).
 Requirement IDs refer to `requirements.md`.
 
-**Version:** V1.0 baseline (66 automated test runs). This document is updated with each approved change.
+**Version:** V1.1 (74 automated test runs), updated for change CR-001. The V1.0 version of this
+document is preserved in release `v1.0`.
 
 ---
 
@@ -36,7 +37,7 @@ See sections 4 to 6. Run by GitHub Actions (`.github/workflows/quality-checks.ym
 ### V3: Code review (Pull Request)
 Every change to `main` after V1.0 goes through a Pull Request that is reviewed against the
 change request and the requirements, not just "does the code run". Findings and their
-disposition are recorded in the change-request document for that change.
+disposition are recorded (see `docs/change-request-CR-001.md`, section 7).
 
 ---
 
@@ -58,7 +59,7 @@ Performed on the **deployed** Streamlit app, acting as each real user. The quest
 
 **Usability observations**
 
-The acceptance walkthrough was completed successfully. The application provided a straightforward experience for both Admin and Student roles, with clear navigation, appropriate booking status information and understandable validation messages. All five business rules (BR1–BR5) behaved as expected during testing. No significant usability issues were identified during the walkthrough.
+The acceptance walkthrough was completed successfully. The application provided a straightforward experience for both Admin and Student roles, with clear navigation, appropriate booking status information and understandable validation messages. Business rules BR1–BR4 behaved as expected during the walkthrough (BR5, invalid session data, is covered by automated tests). No significant usability issues were identified during the walkthrough.
 
 ---
 
@@ -67,7 +68,7 @@ The acceptance walkthrough was completed successfully. The application provided 
 - **Incremental, bottom-up** (Module 5): rules are tested alone first (unit tests), then
   combined with the database and permission checks (integration tests).
 - **Black-box** design from the requirements: **boundary value analysis** at every edge
-  (opening minute, closing minute, last seat, back-to-back sessions) and **equivalence classes**
+  (opening minute, closing minute, last seat, exact buffer) and **equivalence classes**
   (valid / invalid subject codes, before / inside / after the window).
 - **White-box** check: **line and branch coverage** measured in CI (`--cov-fail-under=90`).
 - **Deterministic time**: tests use a fixed `NOW`, never the real clock, so results never
@@ -78,10 +79,10 @@ The acceptance walkthrough was completed successfully. The application provided 
 
 | Level | File | Tests | What it proves |
 |---|---|---|---|
-| Unit | `tests/test_rules.py` | 26 | Each rule BR1–BR5 is right at valid, boundary and invalid inputs |
-| Integration | `tests/test_service.py` | 28 | Whole user actions work with a real SQLite DB; roles enforced; rejected actions change nothing |
+| Unit | `tests/test_rules.py` | 33 | Each rule BR1–BR5 is right at valid, boundary and invalid inputs |
+| Integration | `tests/test_service.py` | 29 | Whole user actions work with a real SQLite DB; roles enforced; rejected actions change nothing |
 
-(Counts are test functions; with parametrised cases, pytest reports **66** test runs in V1.0.)
+(Counts are test functions; with parametrised cases, pytest reports **74** test runs in V1.1.)
 
 ---
 
@@ -92,7 +93,7 @@ The acceptance walkthrough was completed successfully. The application provided 
 | BR1 edge tests (1 min before / exactly at opening and closing) | R1: an off-by-one at the window edge lets a student book late, or blocks an on-time booking |
 | BR2 last seat / full / over-full | R2: overbooking a proctored room (more students than desks or invigilators) |
 | BR3 duplicate subject + DB constraint test | R2: one student holding two seats, blocking another student |
-| BR4 overlap and back-to-back tests | Two exams scheduled into one room at the same time |
+| BR4 overlap, back-to-back and buffer tests | Two exams scheduled into one room; (V1.1) no time to clean or change invigilators |
 | BR5 invalid times and subject codes | Bad data entered by an admin that breaks every later rule |
 | QR2 permission tests | Integrity: students creating sessions or reading other students' bookings |
 | "Rejected = nothing saved" assertions (AC3.5) | Partial failures that silently use up seats |
@@ -105,13 +106,13 @@ The acceptance walkthrough was completed successfully. The application provided 
 
 | Requirement | Verified by (test functions) | Evidence |
 |---|---|---|
-| **FR1** Create session | `test_ac1_1_valid_session_appears_on_timetable`, `test_ac1_2_invalid_times_are_rejected_and_not_saved`, `test_ac1_3_overlap_in_same_room_is_rejected_and_not_saved`, `test_back_to_back_in_same_room_is_allowed`, `test_subject_code_is_trimmed_and_upper_cased`, `test_unknown_room_is_rejected`, `test_room_list_offered_to_admin` | CI run · VA1.1, VA1.2 |
+| **FR1** Create session | `test_ac1_1_valid_session_appears_on_timetable`, `test_ac1_2_invalid_times_are_rejected_and_not_saved`, `test_ac1_3_overlap_in_same_room_is_rejected_and_not_saved`, `test_back_to_back_in_same_room_is_rejected_and_not_saved`, `test_cr001_session_30_minutes_after_in_same_room_is_saved`, `test_subject_code_is_trimmed_and_upper_cased`, `test_unknown_room_is_rejected`, `test_room_list_offered_to_admin` | CI run · VA1.1, VA1.2 |
 | **FR2** Timetable and roster | `test_ac2_1_seats_remaining_drops_after_booking`, `test_ac2_2_status_follows_the_clock`, `test_timetable_is_sorted_by_start_time`, `test_admin_sees_roster`, `test_roster_for_unknown_session_is_rejected` | CI run · VA1.1, VA1.3 |
 | **FR3** Book a seat | `test_ac3_1_valid_booking_is_confirmed`, `test_ac3_2_*` (×2), `test_ac3_3_full_session_is_rejected_and_nothing_changes`, `test_ac3_4_second_sitting_of_same_subject_is_rejected`, `test_student_can_book_different_subjects`, `test_unknown_session_is_rejected` | CI run · VA1.3–VA1.6 |
 | **BR1** Booking window | `TestBR1BookingWindow` (6 tests, 9 runs incl. parametrised), `test_ac3_2_*` | CI run · VA1.6 |
 | **BR2** Capacity | `TestBR2Capacity` (4 tests, 7 runs), `test_ac3_3_*` | CI run · VA1.5 |
 | **BR3** One per subject | `TestBR3OneBookingPerSubject` (3), `test_ac3_4_*`, `test_database_blocks_duplicates_even_if_rule_check_is_skipped` | CI run · VA1.4 |
-| **BR4** Room conflict | `TestBR4RoomConflict` (6), `test_ac1_3_overlap_in_same_room_is_rejected_and_not_saved`, `test_back_to_back_in_same_room_is_allowed`, `test_seed_data_obeys_the_business_rules` | CI run · VA1.2 |
+| **BR4** Room conflict (**changed by CR-001**) | `TestBR4RoomConflict` (13), `test_ac1_3_*`, `test_back_to_back_in_same_room_is_rejected_and_not_saved`, `test_cr001_session_30_minutes_after_in_same_room_is_saved`, `test_seed_data_obeys_the_business_rules` | CI run on PR · VA1.2 |
 | **BR5** Session validity | `TestBR5SessionValidity` (7 tests, 13 runs), `test_ac1_2_*` | CI run |
 | **QR1** Correctness | All of the above; 100% pass required before merge | Green CI check on PR |
 | **QR2** Integrity | `test_qr2_student_cannot_create_session`, `test_ac2_3_qr2_student_cannot_view_roster`, `test_qr2_admin_cannot_book_a_seat`, `test_qr2_student_only_sees_own_bookings` | CI run · VA1.7 |

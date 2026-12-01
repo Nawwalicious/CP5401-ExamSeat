@@ -104,7 +104,7 @@ class TestBR3OneBookingPerSubject:
 
 
 # ---------------------------------------------------------------------------
-# BR4 - Room conflict (V1.0: back-to-back allowed)
+# BR4 - Room conflict (V1.1: 30-minute buffer, CR-001)
 # ---------------------------------------------------------------------------
 class TestBR4RoomConflict:
     existing = [make_session(room_id="HALL")]  # 09:00-12:00
@@ -126,17 +126,68 @@ class TestBR4RoomConflict:
         with pytest.raises(RuleViolation):
             rules.check_room_available("HALL", EXAM_START, EXAM_END, self.existing)
 
-    def test_back_to_back_after_is_allowed(self):
-        """Boundary: new session starts exactly when the existing one ends."""
+    def test_back_to_back_after_is_rejected(self):
+        """Boundary: new session starts exactly when the existing one ends.
+
+        CR-001: expected result CHANGED from 'allowed' (V1.0) to 'rejected' (V1.1).
+        """
+        with pytest.raises(RuleViolation) as error:
+            rules.check_room_available(
+                "HALL", datetime(2026, 12, 10, 12, 0), datetime(2026, 12, 10, 14, 0), self.existing
+            )
+        assert error.value.rule_id == "BR4"
+
+    def test_back_to_back_before_is_rejected(self):
+        """Boundary: new session ends exactly when the existing one starts.
+
+        CR-001: expected result CHANGED from 'allowed' (V1.0) to 'rejected' (V1.1).
+        """
+        with pytest.raises(RuleViolation):
+            rules.check_room_available(
+                "HALL", datetime(2026, 12, 10, 7, 0), datetime(2026, 12, 10, 9, 0), self.existing
+            )
+
+    # --- New in V1.1 (CR-001): buffer boundaries. Existing session is 09:00-12:00. ---
+    def test_gap_of_exactly_30_minutes_after_is_allowed(self):
+        """Boundary: new session starts 12:30, exactly ROOM_BUFFER after 12:00."""
         rules.check_room_available(
-            "HALL", datetime(2026, 12, 10, 12, 0), datetime(2026, 12, 10, 14, 0), self.existing
+            "HALL", datetime(2026, 12, 10, 12, 30), datetime(2026, 12, 10, 14, 0), self.existing
         )
 
-    def test_back_to_back_before_is_allowed(self):
-        """Boundary: new session ends exactly when the existing one starts."""
+    def test_gap_of_29_minutes_after_is_rejected(self):
+        with pytest.raises(RuleViolation) as error:
+            rules.check_room_available(
+                "HALL", datetime(2026, 12, 10, 12, 29), datetime(2026, 12, 10, 14, 0), self.existing
+            )
+        assert error.value.rule_id == "BR4"
+
+    def test_gap_of_exactly_30_minutes_before_is_allowed(self):
+        """Boundary: new session ends 08:30, exactly ROOM_BUFFER before 09:00."""
         rules.check_room_available(
-            "HALL", datetime(2026, 12, 10, 7, 0), datetime(2026, 12, 10, 9, 0), self.existing
+            "HALL", datetime(2026, 12, 10, 6, 30), datetime(2026, 12, 10, 8, 30), self.existing
         )
+
+    def test_gap_of_29_minutes_before_is_rejected(self):
+        with pytest.raises(RuleViolation):
+            rules.check_room_available(
+                "HALL", datetime(2026, 12, 10, 6, 30), datetime(2026, 12, 10, 8, 31), self.existing
+            )
+
+    def test_buffer_does_not_apply_across_different_rooms(self):
+        """Cleaning/changeover is per room, so back-to-back in another room is fine."""
+        rules.check_room_available(
+            "TINY", datetime(2026, 12, 10, 12, 0), datetime(2026, 12, 10, 14, 0), self.existing
+        )
+
+    def test_buffer_value_matches_cr001(self):
+        assert rules.ROOM_BUFFER == timedelta(minutes=30)
+
+    def test_rejection_message_explains_the_buffer(self):
+        with pytest.raises(RuleViolation) as error:
+            rules.check_room_available(
+                "HALL", datetime(2026, 12, 10, 12, 0), datetime(2026, 12, 10, 14, 0), self.existing
+            )
+        assert "at least 30 minutes" in error.value.message
 
     def test_same_time_in_a_different_room_is_allowed(self):
         rules.check_room_available("TINY", EXAM_START, EXAM_END, self.existing)

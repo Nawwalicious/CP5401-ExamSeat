@@ -67,9 +67,25 @@ class TestFR1CreateSession:
         assert error.value.rule_id == "BR4"
         assert len(service.timetable(NOW)) == 1
 
-    def test_back_to_back_in_same_room_is_allowed(self, service, admin):
+    def test_back_to_back_in_same_room_is_rejected_and_not_saved(self, service, admin):
+        """CR-001: expected result CHANGED from 'allowed' (V1.0) to 'rejected' (V1.1)."""
         create(service, admin, start_hour=9, end_hour=12)
-        create(service, admin, subject="CP5307", start_hour=12, end_hour=14)
+        with pytest.raises(RuleViolation) as error:
+            create(service, admin, subject="CP5307", start_hour=12, end_hour=14)
+        assert error.value.rule_id == "BR4"
+        assert len(service.timetable(NOW)) == 1
+
+    def test_cr001_session_30_minutes_after_in_same_room_is_saved(self, service, admin):
+        create(service, admin, start_hour=9, end_hour=12)
+        service.create_session(
+            admin,
+            "CP5307",
+            "HALL",
+            EXAM_DAY.replace(hour=12, minute=30),
+            EXAM_DAY.replace(hour=14, minute=30),
+            NOW - timedelta(days=1),
+            NOW + timedelta(days=7),
+        )
         assert len(service.timetable(NOW)) == 2
 
     def test_room_list_offered_to_admin(self, service):
